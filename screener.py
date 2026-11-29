@@ -98,6 +98,7 @@ class Screener:
     def run_player(self, sp):
         name, sport = sp["name"], sp["sport"]
         grades = (10, 9, 8) if sp.get("psa8") else (10, 9)
+        b = int(sp.get("basis", 10))  # the grade whose price must be in range and meet the target
         cfg = dict(self.cfg)
         cfg["players"] = [{"name": name, "sport": sport, "years": sp.get("years", "1980-"), "gem_rate_min": 0,
                            "no_cutoff": [{"years": "1980-", "brands": BRANDS}],
@@ -124,9 +125,15 @@ class Screener:
         asks, example = defaultdict(lambda: defaultdict(list)), {}
         pages10 = int(sp.get("pages", 15))
         for g in grades:
-            # PSA 10s: search below the range too, so a card's cheapest asks aren't cut off
-            lo, hi = (self.lo / 3, self.hi * 1.5) if g == 10 else (10, self.hi)
-            for it in self._search(f"{name} PSA {g}", GRADED, lo, hi, pages10 if g == 10 else max(3, pages10 // 3)):
+            # The basis grade: search below the range too, so a card's cheapest asks aren't cut off.
+            # PSA 10s for a PSA 9 player are for reference only and can be above the range.
+            if g == b:
+                lo, hi, pages = self.lo / 3, self.hi * 1.5, pages10
+            elif g == 10:
+                lo, hi, pages = self.lo, 100000, max(3, pages10 // 3)
+            else:
+                lo, hi, pages = 10, self.hi, max(3, pages10 // 3)
+            for it in self._search(f"{name} PSA {g}", GRADED, lo, hi, pages):
                 t = it.get("title", "")
                 if grade_of(t) != g:
                     continue
@@ -135,8 +142,9 @@ class Screener:
                     asks[k][f"psa{g}"].append(total(it))
                     example.setdefault(k, t)
         # Cards whose PSA 10s could be in range; then raw copies of each, searched directly
-        cands = [k for k, v in asks.items() if len(v["psa10"]) >= 2 and self.lo * 0.8 <= low3(v["psa10"]) <= self.hi * 1.1]
-        cands.sort(key=lambda k: -len(asks[k]["psa10"]))
+        bk = f"psa{b}"
+        cands = [k for k, v in asks.items() if len(v[bk]) >= 2 and self.lo * 0.8 <= low3(v[bk]) <= self.hi * 1.1]
+        cands.sort(key=lambda k: -len(asks[k][bk]))
         for k in cands[: int(sp.get("raw_lookups", 150))]:
             label = labels[k].most_common(1)[0][0]
             par = "" if k[3] == "base" else re.sub(r"[/+]", " ", k[3]).strip()
@@ -152,9 +160,10 @@ class Screener:
         for k in cands:
             v = asks[k]
             p10, raw = low3(v["psa10"]), low3(v["raw"])
-            if p10 is None or not (self.lo <= p10 <= self.hi) or raw is None:
-                continue
             p9, p8 = low3(v["psa9"]), low3(v["psa8"])
+            pb = {10: p10, 9: p9, 8: p8}[b]
+            if pb is None or not (self.lo <= pb <= self.hi) or raw is None:
+                continue
             label = labels[k].most_common(1)[0][0]
             cr = scout.card_rate(self.rates, {"player": name, "year": k[0], "set_name": label, "card": k[2],
                                               "parallel": k[3]})
@@ -165,7 +174,7 @@ class Screener:
             cost = raw + self.cost
             # Expected resale after eBay's fee: PSA 10 at the gem rate, otherwise the next grade down
             ev = None
-            if gem is not None:
+            if gem is not None and p10 is not None:
                 fallback = p9 if p9 is not None else p8
                 if fallback is not None:
                     ev = round((gem / 100 * p10 + (1 - gem / 100) * fallback) * (1 - self.fee), 2)
@@ -174,10 +183,11 @@ class Screener:
                 "card": f"{k[0]} {label} #{k[2]}" + ("" if k[3] == "base" else f" {k[3].replace('+', ' ')}"),
                 "p10": p10, "n10": len(v["psa10"]), "p9": p9, "n9": len(v["psa9"]), "p8": p8, "n8": len(v["psa8"]),
                 "raw": raw, "nraw": len(v["raw"]), "cost": round(cost, 2),
-                "mult": round(p10 / cost, 2), "pass": p10 >= self.target * cost,
+                "mult": round(pb / cost, 2), "pass": pb >= self.target * cost, "basis": b,
                 "mult9": round(p9 / cost, 2) if p9 is not None else None,
                 "p8_covers": (p8 >= cost) if (sp.get("psa8") and p8 is not None) else None,
-                "profit10": round(p10 * (1 - self.fee) - cost, 2),
+                "profit10": round(p10 * (1 - self.fee) - cost, 2) if p10 is not None else None,
+                "profit": round(pb * (1 - self.fee) - cost, 2),
                 "gem": gem, "gem_src": gem_src, "graded": cr["graded"] if cr else None, "ev": ev,
                 "ev_profit": round(ev - cost, 2) if ev is not None else None,
                 "example": example.get(k, ""),
@@ -185,13 +195,14 @@ class Screener:
             q = f"{k[0]} {label} {name} {k[2]} {row['par'].replace('+', ' ')}".strip()
             row["links"] = {
                 "raw": f"https://www.ebay.com/sch/i.html?_nkw={quote_plus(q + ' -psa -bgs -sgc -cgc')}&LH_BIN=1&_sop=15",
-                "sold10": f"https://www.ebay.com/sch/i.html?_nkw={quote_plus(q + ' PSA 10')}&LH_Sold=1&LH_Complete=1",
+                "sold10": f"https://www.ebay.com/sch/i.html?_nkw={quote_plus(q + f' PSA {b}')}&LH_Sold=1&LH_Complete=1",
                 "soldraw": f"https://www.ebay.com/sch/i.html?_nkw={quote_plus(q + ' -psa -bgs -sgc -cgc')}&LH_Sold=1&LH_Complete=1",
             }
             rows.append(row)
         # Best first: passes the target, then by multiple; keep the top N
         rows.sort(key=lambda r: (not r["pass"], -r["mult"]))
-        return {"name": name, "sport": sport, "psa8": bool(sp.get("psa8")), "updated": now_iso(),
+        return {"name": name, "sport": sport, "psa8": bool(sp.get("psa8")), "basis": b,
+                "years": sp.get("years", ""), "updated": now_iso(),
                 "cards": rows[: self.keep], "found": len(rows), "calls": self.e.used}
 
 

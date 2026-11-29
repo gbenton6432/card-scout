@@ -77,7 +77,7 @@ select, .chip { font: 600 .82rem var(--f-body); color: var(--ink); background: v
     <select id="f-player" aria-label="Player"><option value="">All players</option></select>
     <select id="f-sort" aria-label="Sort">
       <option value="mult">Sort: Best multiple</option>
-      <option value="profit">Sort: Profit at PSA 10</option>
+      <option value="profit">Sort: Profit at target grade</option>
       <option value="ev">Sort: Expected profit (gem rate)</option>
       <option value="p10">Sort: PSA 10 price</option>
       <option value="liq">Sort: Most PSA 10s listed</option>
@@ -108,7 +108,8 @@ function cell(label, value, extra = "", hl = false, tip = "") {
 const m9 = r => r.mult9 ?? (r.p9 != null && r.cost ? Math.round(r.p9 / r.cost * 100) / 100 : null);
 function row(r, p, s) {
   const t = s.target_multiple;
-  const multPill = `<span class="pill ${r.pass ? "good" : r.mult >= t * 0.75 ? "warn" : ""}" title="PSA 10 price ÷ (raw + $${s.grading_cost} grading)">${r.mult.toFixed(1)}× ${r.pass ? "· meets " + t + "×" : ""}</span>`;
+  const b = r.basis || p.basis || 10;
+  const multPill = `<span class="pill ${r.pass ? "good" : r.mult >= t * 0.75 ? "warn" : ""}" title="PSA ${b} price ÷ (raw + $${s.grading_cost} grading)">${b !== 10 ? "PSA " + b + " " : ""}${r.mult.toFixed(1)}× ${r.pass ? "· meets " + t + "×" : ""}</span>`;
   const p8 = p.psa8 ? `<span class="pill ${r.p8_covers ? "good" : r.p8_covers === false ? "bad" : ""}" title="Does a PSA 8 sell for at least raw + grading?">${r.p8_covers ? "PSA 8 covers cost" : r.p8_covers === false ? "PSA 8 below cost" : "No PSA 8 price"}</span>` : "";
   return `<article class="row">
     <div class="top"><span class="title">${esc(r.card)}</span>${multPill}${p8}</div>
@@ -120,7 +121,7 @@ function row(r, p, s) {
       ${p.psa8 ? cell("PSA 8", money(r.p8), r.n8 ? `${r.n8} listed` : "") : ""}
       ${cell("Raw", money(r.raw), `${r.nraw} listed`)}
       ${cell("Cost in", money(r.cost), "raw + grading", false, "What you'd have in the card: raw price + grading")}
-      ${cell("Profit at 10", money(r.profit10), "after eBay fee", r.profit10 > 0, "PSA 10 price after eBay's fee, minus raw + grading")}
+      ${cell("Profit at " + b, money(r.profit ?? r.profit10), "after eBay fee", (r.profit ?? r.profit10) > 0, "PSA " + b + " price after eBay's fee, minus raw + grading")}
       ${cell("Gem rate", r.gem == null ? "–" : r.gem + "%",
         r.gem == null ? "not on GemRate" : r.gem_src === "set" ? "whole set" : (r.graded ? `this card · ${r.graded.toLocaleString()} graded` : "this card"),
         false, r.gem_src === "set" ? "GemRate's PSA 10 rate for the whole set; this exact card isn't in the data yet" : "Share of this exact card graded by PSA that got a 10 (GemRate)")}
@@ -128,7 +129,7 @@ function row(r, p, s) {
     </div>
     <div class="links">
       <a class="btn main" href="${esc(r.links.raw)}" target="_blank" rel="noopener">Find raw copies</a>
-      <a class="btn" href="${esc(r.links.sold10)}" target="_blank" rel="noopener">PSA 10 sold</a>
+      <a class="btn" href="${esc(r.links.sold10)}" target="_blank" rel="noopener">PSA ${b} sold</a>
       <a class="btn" href="${esc(r.links.soldraw)}" target="_blank" rel="noopener">Raw sold</a>
     </div>
   </article>`;
@@ -146,7 +147,7 @@ function render() {
   if (st.pass) rows = rows.filter(([r]) => r.pass);
   const y1 = +st.y1 || 0, y2 = +st.y2 || 9999, r1 = parseFloat(st.r1), r2 = parseFloat(st.r2);
   rows = rows.filter(([r]) => +r.year >= y1 && +r.year <= y2 && (isNaN(r1) || r.raw >= r1) && (isNaN(r2) || r.raw <= r2));
-  const by = { mult: r => -r.mult, profit: r => -r.profit10, ev: r => r.ev_profit == null ? 1e9 : -r.ev_profit, p10: r => -r.p10,
+  const by = { mult: r => -r.mult, profit: r => -(r.profit ?? r.profit10), ev: r => r.ev_profit == null ? 1e9 : -r.ev_profit, p10: r => -r.p10,
     liq: r => -r.n10, mult9: r => m9(r) == null ? 1e9 : -m9(r), gem: r => r.gem == null ? 1e9 : -r.gem, raw: r => r.raw };
   rows.sort((a, b) => by[st.sort](a[0]) - by[st.sort](b[0]));
   $("#count").textContent = `${rows.length} card${rows.length === 1 ? "" : "s"}`;
@@ -158,7 +159,8 @@ fetch("screener/data.json", { cache: "no-store" }).then(r => r.json()).then(d =>
   $("#updated").textContent = "Updated " + new Date(d.updated).toLocaleString();
   $("#how").innerHTML = `Cards whose PSA 10s go for <b>${money(s.psa10_min)}–${money(s.psa10_max)}</b>, top ${s.max_cards || 50} per player.
     <b>Meets target</b> = PSA 10 ≥ ${s.target_multiple}× (raw + $${s.grading_cost} grading). Prices: ${esc(s.price_source)},
-    until sold prices are connected. Gem rate is for the exact card when GemRate has it, otherwise the whole set (marked); expected profit uses it. PSA 9 multiple of 1× or more means a 9 still covers raw + grading.`;
+    until sold prices are connected. Gem rate is for the exact card when GemRate has it, otherwise the whole set (marked); expected profit uses it. PSA 9 multiple of 1× or more means a 9 still covers raw + grading.
+    ${Object.values(d.players).filter(p => (p.basis || 10) !== 10).map(p => `<br><b>${esc(p.name)}</b>: cards ${esc(p.years || "")} whose <b>PSA ${p.basis}s</b> go for ${money(s.psa10_min)}–${money(s.psa10_max)}; target = PSA ${p.basis} ≥ ${s.target_multiple}× (raw + grading). PSA 10 shown for reference.`).join("")}`;
   for (const p of Object.values(d.players).sort((a, b) => a.name.localeCompare(b.name)))
     $("#f-player").insertAdjacentHTML("beforeend", `<option>${esc(p.name)}</option>`);
   const years = [...new Set(Object.values(d.players).flatMap(p => p.cards.map(c => +c.year)))].sort((a, b) => a - b);

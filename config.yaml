@@ -211,4 +211,5 @@ screener:
     # psa8: true = older greats: shows PSA 8 and checks it covers raw + grading (break-even)
     - {name: Shohei Ohtani, sport: baseball}
     - {name: Kobe Bryant,   sport: basketball, psa8: true}
-    - {name: Michael Jordan, sport: basketball, psa8: true}
+    # basis: 9 = PSA 9s must be in the price range and meet the target (PSA 10 shown for reference)
+    - {name: Michael Jordan, sport: basketball, psa8: true, basis: 9, years: "1984-1999", pages: 20}
