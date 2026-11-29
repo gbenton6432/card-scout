@@ -560,12 +560,43 @@ async function drawLoupes(box) {
 }
 $("#zoom").onclick = () => $("#zoom").close();
 
+// ── Dismissed cards sync: dismissed.json on the repo's "checks" branch, so every device (and the
+//    scanner, which stops re-checking and alerting on them) sees the same list ──
+const dis = { sha: null, ok: false };
+const disUrl = () => `https://api.github.com/repos/${REPO}/contents/dismissed.json`;
+async function pullDismissed() {
+  if (!sync.token || !REPO) return;
+  try {
+    const r = await fetch(disUrl() + "?ref=checks", { headers: ghHead(), cache: "no-store" });
+    let remote = [];
+    if (r.ok) { const j = await r.json(); dis.sha = j.sha; remote = JSON.parse(atob(j.content.replace(/\n/g, ""))).ids || [] }
+    else if (r.status !== 404) return;
+    const first = !store.get("cs-hide-synced", false);
+    if (first) remote = [...new Set([...remote, ...dismissed])];  // first sync: keep this device's dismissals too
+    dismissed.clear(); remote.forEach(id => dismissed.add(id));
+    store.set("cs-hide", [...dismissed]); dis.ok = true;
+    if (first) { await pushDismissed(); store.set("cs-hide-synced", true) }
+    if (DATA) render(false);
+  } catch (e) {}
+}
+async function pushDismissed(retry = true) {
+  if (!sync.token || !REPO) return;
+  const body = JSON.stringify({ message: "Dismissed cards", branch: "checks", sha: dis.sha || undefined,
+    content: btoa(JSON.stringify({ updated: new Date().toISOString(), ids: [...dismissed] })) });
+  const r = await fetch(disUrl(), { method: "PUT", headers: ghHead(), body });
+  if (r.ok) { dis.sha = (await r.json()).content.sha; return }
+  if (r.status === 409 && retry) {  // changed on another device meanwhile: merge, then save again
+    const mine = new Set(dismissed); await pullDismissed(); mine.forEach(id => dismissed.add(id)); await pushDismissed(false);
+  }
+}
+
 $("#list").addEventListener("click", e => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const id = b.closest(".row").dataset.id;
   const set = b.dataset.act === "star" ? starred : dismissed;
   set.has(id) ? set.delete(id) : set.add(id);
   store.set("cs-star", [...starred]); store.set("cs-hide", [...dismissed]);
+  if (b.dataset.act === "hide") pushDismissed();
   if (b.dataset.act === "star" && sync.ok) {
     starred.has(id) ? (sync.items[id] = entry(id)) : delete sync.items[id];
     pushShortlist();
@@ -725,7 +756,7 @@ function boot(idx) {
   if (!store.get("cs-filters", null) && (st.shown ?? 0) > 25000 && idx.players.length) state.player = idx.players[0].name;
   if (state.player && !idx.players.some(p => p.name === state.player)) state.player = "";
   render();
-  pullShortlist();
+  pullShortlist(); pullDismissed();
   store.set("cs-lastvisit", idx.updated);
 }
 if (window.CARD_DATA) boot(window.CARD_DATA.index);

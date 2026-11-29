@@ -133,7 +133,8 @@ defaults:
   max_price: 1000
   buying_options: [FIXED_PRICE, AUCTION]
   ship_to_country: US
-  daily_call_limit: 4300      # eBay allows 5000 a day; 700 are left for the Grade Screener
+  daily_call_limit: 4550      # eBay allows 5000 a day; 450 are left for the Grade Screener
+  disney_new_listings_every_hours: 3   # Disney characters' new listings: checked every 3 hours (sports: hourly)
 
 # ── Break-even ────────────────────────────────────────────────
 # Each card shows the sale price you'd need, after eBay's fee, to get back
@@ -176,10 +177,10 @@ consigners:
   drop_multiple_copies: true
   # Each run re-checks listings right before publishing (one eBay call each): sold or ended
   # ones are removed, and Buy It Now quantities are filled in. PSA 10-centering cards first.
-  recheck_calls_per_run: 60
+  recheck_calls_per_run: 40   # dismissed cards are skipped
   # Finished listings (auction ended, or gone from search) are looked up to record whether and
   # for how much they sold; these sales give each card a market value.
-  sale_checks_per_run: 70
+  sale_checks_per_run: 50
 
 # ── Photo quality rules ───────────────────────────────────────
 photos:
@@ -203,8 +204,8 @@ screener:
   grading_cost: 40
   target_multiple: 2          # PSA 10 price must be at least 2x (raw + grading)
   max_cards_per_player: 50
-  players_per_run: 3          # players refreshed per daily run (oldest first)
-  calls_per_run: 650          # eBay calls per run (~200 per player)
+  players_per_run: 2          # players refreshed per daily run (oldest first)
+  calls_per_run: 420          # eBay calls per run (~200 per player)
   players:
     # psa8: true = older greats: shows PSA 8 and checks it covers raw + grading (break-even)
     - {name: Shohei Ohtani, sport: baseball}

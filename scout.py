@@ -328,7 +328,11 @@ class Scanner:
 
     # 1. New listings
     def new_listings(self, max_pages=3):
+        every = int(self.cfg.get("defaults", {}).get("disney_new_listings_every_hours", 3) or 1)
+        hour = datetime.now(timezone.utc).hour
         for p in self.players:
+            if p["sport"] == "disney" and hour % every:  # Disney: fewer new listings, checked less often
+                continue
             for page in range(max_pages):
                 items, _ = self.ebay.search(f"{p['search']} {self.neg}", p["category"], self.d, self.cons,
                                             *self.price_range(p), offset=page * PAGE)
@@ -533,6 +537,21 @@ def multi_copies(data):
     return False
 
 
+def load_dismissed():
+    """Cards you dismissed in the dashboard (dismissed.json on the repo's "checks" branch)."""
+    repo, tok = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
+    if not repo or not tok:
+        return set()
+    try:
+        import requests
+        r = requests.get(f"https://api.github.com/repos/{repo}/contents/dismissed.json", params={"ref": "checks"},
+                         headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github.raw"}, timeout=20)
+        return set(r.json().get("ids") or []) if r.ok else set()
+    except Exception as e:
+        print("Couldn't read dismissed cards:", e)
+        return set()
+
+
 def note_sale(store, row, it):
     """Record a sale if eBay's lookup of a finished listing says it sold. Auctions: the final bid.
     Buy It Now: the list price, marked 'bin_offer' when offers were allowed (the real price may
@@ -580,7 +599,7 @@ def check_sales(store, ebay, calls):
     print(f"Sale check: looked up {done} finished listings, {found} sold; {left} waiting; {total} sales recorded")
 
 
-def refresh_listings(store, ebay, cfg, calls):
+def refresh_listings(store, ebay, cfg, calls, skip=frozenset()):
     """Look listings up again, one eBay call each (eBay only gives its 20-at-a-time lookup to
     approved apps): anything sold or ended is removed, and Buy It Now quantities are filled in
     (several copies = dropped). Order: quantity not known yet, then cards with PSA 10 centering,
@@ -591,7 +610,8 @@ def refresh_listings(store, ebay, cfg, calls):
         "SELECT id, auction FROM listings WHERE active=1 ORDER BY "
         "CASE WHEN multi IS NULL AND auction=0 THEN 0 "
         "WHEN json_extract(c,'$.confidence') >= 0.35 AND json_extract(c,'$.worst') <= ? THEN 1 ELSE 2 END, "
-        "COALESCE(checked_at, '') LIMIT ?", (bar, max(0, calls))).fetchall()
+        "COALESCE(checked_at, '') LIMIT ?", (bar, max(0, calls) + len(skip))).fetchall()
+    rows = [r for r in rows if r["id"] not in skip][:max(0, calls)]  # dismissed cards aren't re-checked
     now, gone, several, done = now_iso(), 0, 0, 0
     for r in rows:
         try:
@@ -701,7 +721,10 @@ def publish(store, cfg, scanner, run_stats):
 
     units = [dict(u) for u in store.db.execute("SELECT * FROM units")]
     sweep_calls = sum(max(1, math.ceil(min(u["total"] or PAGE, MAX_RESULTS) / PAGE)) for u in units)
-    daily_sweep = max(1, budget_for_day(cfg) - 24 * len(scanner.players))
+    # calls left for re-searching after the hourly new-listing checks, re-checks and sale lookups
+    every = int(cfg.get("defaults", {}).get("disney_new_listings_every_hours", 3) or 1)
+    n_new = sum(1 if p["sport"] != "disney" else 1 / every for p in scanner.players)
+    daily_sweep = max(1, budget_for_day(cfg) - 24 * (n_new + recheck_calls(cfg) + sale_calls(cfg)))
     index = {
         "updated": now_iso(), "players": players, "min_photos": photos.get("min_photos", 2),
         "demo": bool(getattr(scanner.ebay, "is_demo", False)),
@@ -859,13 +882,14 @@ def main():
     measure_new(store, minutes, demo, cfg.get("photos", {}).get("read_serials", True))
     # Right before publishing: drop sold / ended listings and fill in Buy It Now quantities
     ebay.budget = ebay.used + (10 ** 9 if demo else max(0, min(recheck_calls(cfg), budget_for_day(cfg) - store.calls_today())))
-    refresh_listings(store, ebay, cfg, 50 if demo else ebay.budget - ebay.used)
+    dismissed = load_dismissed()
+    refresh_listings(store, ebay, cfg, 50 if demo else ebay.budget - ebay.used, dismissed)
     ebay.budget = ebay.used + (10 ** 9 if demo else max(0, min(sale_calls(cfg), budget_for_day(cfg) - store.calls_today())))
     check_sales(store, ebay, 200 if demo else ebay.budget - ebay.used)
     shown = publish(store, cfg, scanner, scanner.stats)
     store.put("last_full_scan", now_iso())
     store.commit()
-    alerts.run(store, shown, a, demo=demo)
+    alerts.run(store, [l for l in shown if l.get("id") not in dismissed], a, demo=demo)  # no alerts for dismissed cards
     store.commit()
     set_output(ran="true")
 
