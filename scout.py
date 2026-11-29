@@ -602,15 +602,18 @@ def check_sales(store, ebay, calls):
 def refresh_listings(store, ebay, cfg, calls, skip=frozenset()):
     """Look listings up again, one eBay call each (eBay only gives its 20-at-a-time lookup to
     approved apps): anything sold or ended is removed, and Buy It Now quantities are filled in
-    (several copies = dropped). Order: quantity not known yet, then cards with PSA 10 centering,
-    then everything else, longest since last checked first."""
+    (several copies = dropped). Only listings from the last 7 days. Order: quantity not known yet,
+    then cards with PSA 10 centering, then everything else, longest since last checked first."""
     photos = cfg.get("photos", {})
     bar = float(photos.get("psa10_max_split", 55)) + float(photos.get("tolerance", 1.5))
+    # Only listings put up in the last 7 days: older ones have been seen by many buyers already
+    days = float(cfg.get("consigners", {}).get("recheck_max_age_days", 7))
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     rows = store.db.execute(
-        "SELECT id, auction FROM listings WHERE active=1 ORDER BY "
+        "SELECT id, auction FROM listings WHERE active=1 AND COALESCE(listed, first_seen) >= ? ORDER BY "
         "CASE WHEN multi IS NULL AND auction=0 THEN 0 "
         "WHEN json_extract(c,'$.confidence') >= 0.35 AND json_extract(c,'$.worst') <= ? THEN 1 ELSE 2 END, "
-        "COALESCE(checked_at, '') LIMIT ?", (bar, max(0, calls) + len(skip))).fetchall()
+        "COALESCE(checked_at, '') LIMIT ?", (since, bar, max(0, calls) + len(skip))).fetchall()
     rows = [r for r in rows if r["id"] not in skip][:max(0, calls)]  # dismissed cards aren't re-checked
     now, gone, several, done = now_iso(), 0, 0, 0
     for r in rows:

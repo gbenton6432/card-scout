@@ -178,6 +178,7 @@ consigners:
   # Each run re-checks listings right before publishing (one eBay call each): sold or ended
   # ones are removed, and Buy It Now quantities are filled in. PSA 10-centering cards first.
   recheck_calls_per_run: 40   # dismissed cards are skipped
+  recheck_max_age_days: 7     # only listings put up in the last 7 days are re-checked
   # Finished listings (auction ended, or gone from search) are looked up to record whether and
   # for how much they sold; these sales give each card a market value.
   sale_checks_per_run: 50
