@@ -211,3 +211,4 @@ screener:
     # psa8: true = older greats: shows PSA 8 and checks it covers raw + grading (break-even)
     - {name: Shohei Ohtani, sport: baseball}
     - {name: Kobe Bryant,   sport: basketball, psa8: true}
+    - {name: Michael Jordan, sport: basketball, psa8: true}

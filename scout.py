@@ -423,8 +423,12 @@ class Scanner:
 
 # ── 3. Centering, measured once per listing ─────────────────────────────
 
-def measure_new(store, minutes, demo=False, read_serials=True):
-    """Centering (and the serial stamp, for sports cards) for photos not measured yet."""
+def measure_new(store, minutes, demo=False, read_serials=True, skip=frozenset()):
+    """Centering (and the serial stamp, for sports cards) for photos not measured yet.
+    skip: cards you removed in the dashboard - not measured."""
+    store.db.execute("CREATE TEMP TABLE IF NOT EXISTS skip_ids(id TEXT PRIMARY KEY)")
+    store.db.execute("DELETE FROM skip_ids")
+    store.db.executemany("INSERT OR IGNORE INTO skip_ids VALUES(?)", [(i,) for i in skip])
     deadline = time.time() + minutes * 60
     http = requests.Session()
     if read_serials:
@@ -461,6 +465,7 @@ def measure_new(store, minutes, demo=False, read_serials=True):
     done = 0
     while time.time() < deadline:
         rows = store.db.execute("SELECT id, img, sport FROM listings WHERE active=1 AND measured_at IS NULL "
+                                "AND id NOT IN (SELECT id FROM skip_ids) "
                                 "ORDER BY (c IS NOT NULL), (COALESCE(json_extract(c, '$.confidence'), 0) > 0), "
                                 "first_seen DESC LIMIT 400").fetchall()
         if not rows:
@@ -472,7 +477,8 @@ def measure_new(store, minutes, demo=False, read_serials=True):
                 store.db.execute("UPDATE listings SET c=?, measured_at=? WHERE id=?", (json.dumps(c), now_iso(), iid))
                 done += 1
         store.commit()
-    left = store.db.execute("SELECT COUNT(*) FROM listings WHERE active=1 AND measured_at IS NULL").fetchone()[0]
+    left = store.db.execute("SELECT COUNT(*) FROM listings WHERE active=1 AND measured_at IS NULL "
+                            "AND id NOT IN (SELECT id FROM skip_ids)").fetchone()[0]
     print(f"Measured {done} photos; {left} waiting for the next run")
     return done, left
 
@@ -641,7 +647,7 @@ def refresh_listings(store, ebay, cfg, calls, skip=frozenset()):
     print(f"Re-checked {done + gone} listings: {gone} sold or ended, {several} with several copies")
 
 
-def publish(store, cfg, scanner, run_stats):
+def publish(store, cfg, scanner, run_stats, removed=frozenset()):
     photos, cons = cfg.get("photos", {}), cfg.get("consigners", {})
     rows = [dict(r) for r in store.db.execute("SELECT * FROM listings WHERE active=1")]
     valuer = values.Valuer(store)
@@ -659,7 +665,9 @@ def publish(store, cfg, scanner, run_stats):
     for r in rows:
         reason = seller_reason(r["feedback"] or 0, r.get("fb_pct"), cons) or (
             "blocked seller" if (r["seller"] or "").lower() in {x.lower() for x in cons.get("blocked_sellers") or []} else None)
-        if reason:
+        if r["id"] in removed:  # you removed it in the dashboard: not sent at all
+            dropped["removed by you"] += 1
+        elif reason:
             dropped[reason] += 1
         elif max_per and per_seller[r["seller"]] > max_per:
             dropped["high-volume seller (listing count)"] += 1
@@ -881,15 +889,15 @@ def main():
     scanner.end_auctions()
     print(f"Used {ebay.used} eBay calls. {dict(scanner.stats)}")
 
+    dismissed = load_dismissed()
     minutes = float(os.environ.get("MEASURE_MINUTES") or cfg.get("photos", {}).get("measure_minutes", 25))
-    measure_new(store, minutes, demo, cfg.get("photos", {}).get("read_serials", True))
+    measure_new(store, minutes, demo, cfg.get("photos", {}).get("read_serials", True), dismissed)
     # Right before publishing: drop sold / ended listings and fill in Buy It Now quantities
     ebay.budget = ebay.used + (10 ** 9 if demo else max(0, min(recheck_calls(cfg), budget_for_day(cfg) - store.calls_today())))
-    dismissed = load_dismissed()
     refresh_listings(store, ebay, cfg, 50 if demo else ebay.budget - ebay.used, dismissed)
     ebay.budget = ebay.used + (10 ** 9 if demo else max(0, min(sale_calls(cfg), budget_for_day(cfg) - store.calls_today())))
     check_sales(store, ebay, 200 if demo else ebay.budget - ebay.used)
-    shown = publish(store, cfg, scanner, scanner.stats)
+    shown = publish(store, cfg, scanner, scanner.stats, dismissed)
     store.put("last_full_scan", now_iso())
     store.commit()
     alerts.run(store, [l for l in shown if l.get("id") not in dismissed], a, demo=demo)  # no alerts for dismissed cards
