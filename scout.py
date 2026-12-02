@@ -55,6 +55,8 @@ def _aliases(name):
         out |= {x.replace(" sapphire edition", " sapphire") for x in list(out)}
     if " fifa " in f" {n} ":  # sellers often leave out "FIFA"
         out |= {re.sub(r"\bfifa ", "", x) for x in list(out)}
+    if n.startswith("topps cosmic chrome"):  # sellers also write "Topps Chrome Cosmic"
+        out.add("topps chrome cosmic" + n[len("topps cosmic chrome"):])
     # Sellers' short forms of competition names
     for full, short in (("uefa women s champions league", "uwcl"), ("uefa champions league", "ucl")):
         out |= {x.replace(full, short) for x in list(out) if full in x}

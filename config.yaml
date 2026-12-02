@@ -16,8 +16,11 @@ gem_rate_min_by_sport:
 # min_price / max_price are optional per-player overrides.
 players:
   # jersey: the player's number(s), for jersey-match serials (e.g. 99/99 for Judge)
-  - {name: Shohei Ohtani,   sport: baseball,   years: 2018-, jersey: [17]}
-  - {name: Aaron Judge,     sport: baseball,   years: 2017-, jersey: [99]}
+  # Every Topps Chrome set (incl. Chrome Black, Update, Sapphire) and Cosmic Chrome: no gem-rate cutoff
+  - {name: Shohei Ohtani,   sport: baseball,   years: 2018-, jersey: [17],
+     no_cutoff: [{years: 2018-, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]}]}
+  - {name: Aaron Judge,     sport: baseball,   years: 2017-, jersey: [99],
+     no_cutoff: [{years: 2017-, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]}]}
   # LeBron: his key years are searched with no gem-rate cutoff (rookie year, first Prizm,
   # first Lakers year, 2020-21 Prizm, first Topps Chrome since 2009, first 76ers cards).
   # 2003 includes Upper Deck / Exquisite rookies.
