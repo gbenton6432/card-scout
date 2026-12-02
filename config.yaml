@@ -30,7 +30,8 @@ players:
                  {years: 2018, brands: [Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops]},
                  {years: 2020, brands: [Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops]},
                  {years: 2025, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic]},
-                 {years: 2026, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic]}]}
+                 {years: 2026, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic]},
+                 {years: 2003-, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]}]}   # every Chrome / Chrome Black / Cosmic set
   # NBA cards only: college / international / draft-pick cards are skipped (not_words)
   - {name: Luka Doncic,     sport: basketball, years: 2018-, jersey: [77],
      not_words: [real madrid, euroleague, slovenia, fiba, overtime, draft picks],
@@ -42,7 +43,8 @@ players:
   - {name: Cade Cunningham, sport: basketball, years: 2021-, jersey: [2],
      not_words: [oklahoma state, cowboys, college, university, ncaa, bowman u, draft picks, fiba],
      no_cutoff: [{years: 2021, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}   # rookie year: no gem-rate cutoff
-  - {name: Stephen Curry,   sport: basketball, years: 2009-, jersey: [30]}
+  - {name: Stephen Curry,   sport: basketball, years: 2009-, jersey: [30],
+     no_cutoff: [{years: 2009-, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]}]}   # every Chrome / Chrome Black / Cosmic set
   - {name: Patrick Mahomes, sport: football,   years: 2017-, jersey: [15]}
   - {name: Josh Allen,      sport: football,   years: 2018-, jersey: [17]}
   # Caleb: pro (Bears) cards only. not_words: titles with any of these are skipped (college cards).
