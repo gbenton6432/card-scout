@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Typo Finder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Public+Sans:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Same look as Card Scout: a filter bar over one column of card rows; numbers in mono, tabular */
+:root {
+  --bg: #eef0f2; --panel: #ffffff; --ink: #141a24; --muted: #5d6675; --line: #d5dae1;
+  --accent: #b5172f; --good: #1f7a4d; --good-bg: #e2f2e9; --warn: #9a6200; --warn-bg: #fbf0d9;
+  --bad: #a4232f; --bad-bg: #f8e1e3;
+  --f-display: "Saira Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Public Sans", system-ui, -apple-system, sans-serif;
+  --f-data: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10141b; --panel: #181e28; --ink: #e8ebf0; --muted: #98a2b2; --line: #2a3240;
+  --accent: #ff5a6e; --good: #5fd39a; --good-bg: #173326; --warn: #f0b85a; --warn-bg: #3a2c12;
+  --bad: #ff7a85; --bad-bg: #3d1a1f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #10141b; --panel: #181e28; --ink: #e8ebf0; --muted: #98a2b2; --line: #2a3240;
+  --accent: #ff5a6e; --good: #5fd39a; --good-bg: #173326; --warn: #f0b85a; --warn-bg: #3a2c12;
+  --bad: #ff7a85; --bad-bg: #3d1a1f; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 20px 60px; display: grid; gap: 14px }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px }
+h1 { font: 800 2.1rem/1 var(--f-display); letter-spacing: .02em; text-transform: uppercase; margin: 0 }
+h1 span { color: var(--accent) }
+a { color: inherit }
+.meta, .note { color: var(--muted); font-size: .85rem }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px }
+.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-block: 10px; border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+select, .chip { font: 600 .82rem var(--f-body); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 12px; cursor: pointer; max-width: 100% }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.count { color: var(--muted); font-size: .85rem; margin-left: auto }
+.range { display: inline-flex; align-items: center; gap: 6px; font: 600 .82rem var(--f-body); color: var(--muted);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 12px }
+.range input, .range select { font: 500 .82rem var(--f-data); color: var(--ink); background: transparent; border: 0;
+  width: 64px; padding: 3px 2px; border-radius: 6px }
+.range select { width: auto; padding-right: 2px }
+.range input:focus-visible, .range select:focus-visible { outline: 2px solid var(--accent) }
+.reset { font: 600 .8rem var(--f-body); color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline }
+.list { display: grid; gap: 10px }
+.row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px }
+.title { font-weight: 600; flex: 1 1 260px }
+.player { color: var(--muted); font-size: .8rem }
+.pill { font: 600 .72rem var(--f-body); letter-spacing: .04em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px;
+  background: var(--bg); color: var(--muted); white-space: nowrap }
+.pill.good { background: var(--good-bg); color: var(--good) }
+.pill.warn { background: var(--warn-bg); color: var(--warn) }
+.pill.bad { background: var(--bad-bg); color: var(--bad) }
+
+.input { font: 600 .82rem var(--f-body); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 12px; min-width: 0; width: 190px; max-width: 100% }
+.input:focus-visible, select:focus-visible, .chip:focus-visible, .go:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--panel) }
+.seg .chip { border: 0; border-radius: 0 }
+.seg .chip + .chip { border-left: 1px solid var(--line) }
+h2 { font: 800 1.15rem/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; margin: 0 }
+.spell { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.spell .chip, .spell .chip[aria-pressed="true"] { font-family: var(--f-data); font-weight: 500; background: var(--panel); color: var(--ink); border-color: var(--line) }
+.spell .chip[aria-pressed="false"] { text-decoration: line-through; color: var(--muted) }
+.go { display: inline-flex; align-items: center; gap: 6px; font: 700 .85rem var(--f-body); text-decoration: none;
+  background: var(--accent); color: #fff; border-radius: 8px; padding: 8px 14px; white-space: nowrap }
+.go.alt { background: var(--panel); color: var(--ink); border: 1px solid var(--line) }
+.q { font: 500 .74rem/1.4 var(--f-data); color: var(--muted); overflow-wrap: anywhere }
+.links { display: flex; flex-wrap: wrap; gap: 8px }
+.small { color: var(--muted); font-size: .8rem }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Typo <span>Finder</span></h1>
+    <span class="meta"><a href="index.html">← Card Scout</a> · <a href="screener.html">Grade Screener</a></span>
+  </header>
+  <div class="note">Opens eBay searches for listings with the name spelled wrong, so fewer buyers find them, and for graded slabs
+    with PSA left out or mistyped. Uses no eBay calls. Tap a spelling to leave it out; add your own below.</div>
+
+  <div class="bar" role="toolbar" aria-label="Search options">
+    <select id="player" aria-label="Player or character"></select>
+    <input class="input" id="other" placeholder="Other name…" aria-label="Other player or character" hidden>
+    <select id="cat" aria-label="Category" hidden>
+      <option value="sports">Sports cards</option><option value="pokemon">Pokémon</option><option value="disney">Disney</option>
+    </select>
+    <div class="seg" role="group" aria-label="Listing type">
+      <button class="chip" data-type="auction">Auction</button><button class="chip" data-type="bin">Buy It Now</button><button class="chip" data-type="both">Both</button>
+    </div>
+    <div class="seg" role="group" aria-label="Graded or raw">
+      <button class="chip" data-cond="any">Any</button><button class="chip" data-cond="graded">Graded</button><button class="chip" data-cond="raw">Raw</button>
+    </div>
+  </div>
+
+  <div id="out" class="list"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch { return d } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
+
+const CATS = { sports: "261328", pokemon: "183454", disney: "183050" };
+const EXTRAS = [
+  { name: "Victor Wembanyama", sport: "basketball" }, { name: "Shaquille O'Neal", sport: "basketball" },
+  { name: "Pikachu", sport: "pokemon" }, { name: "Charizard", sport: "pokemon" }, { name: "Umbreon", sport: "pokemon" }];
+// Known misspellings, tried first (lower case)
+const KNOWN = {
+  wembanyama: ["wembanyana", "wembenyama", "wembanyma", "wembanayma", "wenbanyama", "wembamyama", "wembayama", "wembenyana", "wenbenyama", "wembanyamma"],
+  ohtani: ["otani", "ohtnai", "othani", "ohtanni", "ohanti", "ohatni", "ohtain"],
+  "o'neal": ["o'neil", "oneil", "o'neill", "oneill", "o'neel", "onel"],
+  shaquille: ["shaquile", "shaquil", "shaqille", "shaquelle", "shaquill", "shaqulle", "shaquiel"],
+  charizard: ["charzard", "charizzard", "charazard", "charizad", "chairzard", "charizerd", "charzird", "charizrd"],
+  pikachu: ["pickachu", "pikachuu", "pikacho", "pikatchu", "pikachoo", "pikchu", "pikahu", "picachu"],
+  umbreon: ["umbrion", "umbrean", "umberon", "umbreeon", "unbreon", "umbereon", "umbreonn", "umbroen"],
+  giannis: ["gianis", "giannas", "giannnis"],
+  antetokounmpo: ["antetokumpo", "antetokounpo", "antetokoumpo", "antetokounmo", "antetokunmpo", "antetokounmpos"],
+  doncic: ["doncich", "donic", "doncik", "donchic", "doncick"],
+  mahomes: ["mahoms", "mohomes", "mahommes", "mahomez"],
+  bonmati: ["bonmatti", "bonmaty", "bomati"],
+};
+const VOW = "aeiouy";
+function variants(word) {
+  const w = word.toLowerCase(), out = new Map();
+  const add = (v, s) => { if (v !== w && v.replace(/[^a-z]/g, "").length >= 3 && !(out.get(v) >= s)) out.set(v, s) };
+  (KNOWN[w] || []).forEach((v, i) => add(v, 100 - i));
+  const a = w.replace(/[^a-z]/g, "");
+  if (a.length < 4) return [...out.keys()];
+  const near = { a: "e", e: "ai", i: "ey", o: "u", u: "o", y: "i" };
+  for (let i = 1; i < a.length; i++) {
+    const del = a.slice(0, i) + a.slice(i + 1);
+    add(del, a[i] === a[i - 1] ? 6 : VOW.includes(a[i]) ? 3 : 2);
+    if (i < a.length - 1 && a[i] !== a[i + 1]) add(a.slice(0, i) + a[i + 1] + a[i] + a.slice(i + 2), 5);
+    if (!VOW.includes(a[i]) && a[i] !== a[i - 1] && a[i] !== a[i + 1]) add(a.slice(0, i) + a[i] + a.slice(i), "lnrtsmpc".includes(a[i]) ? 3 : 1);
+    if (VOW.includes(a[i])) for (const c of near[a[i]] || "") add(a.slice(0, i) + c + a.slice(i + 1), 4);
+  }
+  for (const [x, y, s] of [["ph", "f", 3], ["f", "ph", 2], ["ph", "v", 3], ["ck", "k", 3], ["ie", "ei", 4], ["ei", "ie", 4], ["c", "k", 2], ["k", "c", 2], ["s", "z", 2], ["z", "s", 2]]) {
+    let i = a.indexOf(x, 1); while (i > 0) { add(a.slice(0, i) + y + a.slice(i + x.length), s); i = a.indexOf(x, i + 1) }
+  }
+  if (a.endsWith("y")) add(a.slice(0, -1) + "ie", 4);
+  return [...out.entries()].sort((p, q) => q[1] - p[1]).map(e => e[0]);
+}
+
+let players = [], state = store.get("tf-state", { player: "", type: "auction", cond: "any", other: "", cat: "sports" });
+const off = store.get("tf-off", {}), mine = store.get("tf-mine", {});
+const kind = p => p.sport === "pokemon" || p.sport === "tcg" ? "pokemon" : p.sport === "disney" ? "disney" : "sports";
+const save = () => { store.set("tf-state", state); store.set("tf-off", off); store.set("tf-mine", mine) };
+
+function current() {
+  if (state.player === "__other") { const n = state.other.trim(); return n ? { name: n, sport: state.cat } : null }
+  return players.find(p => p.name === state.player) || players[0];
+}
+function parts(p) {
+  const words = p.name.split(/\s+/), k = kind(p);
+  if (k !== "sports" || words.length === 1)  // characters: misspell the longest word
+    return { k, main: words.reduce((x, y) => y.length > x.length ? y : x), first: null, words };
+  const last = words.filter(w => !/^(jr\.?|sr\.?|ii|iii)$/i.test(w)).pop();
+  return { k, main: last, first: words[0], words };
+}
+const term = w => /[^a-z0-9]/i.test(w) ? `"${w}"` : w;
+const excl = w => w.includes("'") ? `-${term(w)} -${w.replace(/'/g, "")}` : `-${term(w)}`;
+
+function url(q, k, { type = state.type, cond = state.cond, graded = null } = {}) {
+  const u = new URLSearchParams({ _nkw: q, _sacat: CATS[k] });
+  if (type === "auction") { u.set("LH_Auction", "1"); u.set("_sop", "1") }
+  else if (type === "bin") { u.set("LH_BIN", "1"); u.set("_sop", "15") }
+  else u.set("_sop", "1");
+  const c = graded ?? cond;
+  if (k !== "disney" && c === "graded") u.set("LH_ItemCondition", "2750");
+  if (k !== "disney" && c === "raw") u.set("LH_ItemCondition", "4000");
+  return "https://www.ebay.com/sch/i.html?" + u.toString();
+}
+// eBay drops very long searches: split spellings into groups of about 260 characters
+function groups(list, build) {
+  const out = []; let cur = [];
+  for (const v of list) { if (cur.length && build([...cur, v]).length > 260) { out.push(cur); cur = [] } cur.push(v) }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+function spellBox(word, key, label) {
+  const list = [...(mine[key] || []), ...variants(word)].filter((v, i, a) => a.indexOf(v) === i).slice(0, 14 + (mine[key] || []).length);
+  const offs = new Set(off[key] || []);
+  return { list: list.filter(v => !offs.has(v)), html: `<div class="spell" data-key="${esc(key)}"><span class="small">${esc(label)}</span>
+    ${list.map(v => `<button class="chip" data-v="${esc(v)}" aria-pressed="${!offs.has(v)}">${esc(v)}</button>`).join("")}
+    <input class="input" placeholder="+ add spelling" data-add="${esc(key)}" style="width:140px"></div>` };
+}
+const linkSet = (qs, k, label, opts) => qs.map((q, i) => `<a class="go${i ? " alt" : ""}" href="${esc(url(q, k, opts))}" target="_blank" rel="noopener">${esc(label)}${qs.length > 1 ? ` (${i + 1}/${qs.length})` : ""} ↗</a>`).join("");
+const qline = qs => qs.map(q => `<div class="q">${esc(q)}</div>`).join("");
+
+function render() {
+  document.querySelectorAll("[data-type]").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === state.type));
+  document.querySelectorAll("[data-cond]").forEach(b => b.setAttribute("aria-pressed", b.dataset.cond === state.cond));
+  $("#other").hidden = $("#cat").hidden = state.player !== "__other";
+  const p = current();
+  if (!p) { $("#out").innerHTML = `<div class="note">Type a name in the box above.</div>`; return }
+  const { k, main, first, words } = parts(p);
+  const name = p.name, ctx = k === "disney" ? "disney " : "";
+  // Short or common last names (Judge, Curry) need the first name to keep results on the player
+  const needFirst = first && main.replace(/[^a-z]/gi, "").length < 7;
+  const A = spellBox(main, name + "|main", first ? "Last name:" : "Spellings:");
+  const mainQ = vs => `${ctx}${needFirst ? first + " " : ""}(${vs.join(", ")}) ${excl(main.toLowerCase())}`;
+  const qa = groups(A.list, mainQ).map(mainQ);
+  let html = `<section class="row"><div class="top"><h2>${esc(name)} misspelled</h2>
+    <span class="pill">${state.type === "auction" ? "Auctions, ending soonest" : state.type === "bin" ? "Buy It Now, lowest price" : "All listings, ending soonest"}</span>
+    ${state.cond !== "any" && k !== "disney" ? `<span class="pill">${state.cond}</span>` : ""}</div>
+    ${A.html}<div class="links">${linkSet(qa, k, first ? "Last name misspelled" : "Misspelled")}</div>${qline(qa)}`;
+  if (first && first.replace(/[^a-z]/gi, "").length >= 4) {
+    const B = spellBox(first, name + "|first", "First name:");
+    const firstQ = vs => `(${vs.join(", ")}) ${term(main)} ${excl(first.toLowerCase())}`;
+    const qb = groups(B.list, firstQ).map(firstQ);
+    html += `${B.html}<div class="links">${linkSet(qb, k, "First name misspelled")}</div>${qline(qb)}`;
+  }
+  html += `</section>`;
+  if (k !== "disney") {
+    const who = words.map(term).join(" ");
+    const GRADERS = "-psa -bgs -sgc -cgc -beckett";
+    const typo = `${who} (pas, spa, pda, pss, osa, pza, psa10, pas10, spa10, "psa-10", psa9, "p.s.a")`;
+    const noGrader = `${who} ${GRADERS}`;
+    const slabWords = `${who} (slab, slabbed, graded, "gem mint", "gem mt", "mint 10", "cert") ${GRADERS}`;
+    html += `<section class="row"><div class="top"><h2>Slabs with PSA missing or mistyped</h2></div>
+      <div class="small">Correct name, but the grader is mistyped or left out, so searches for "PSA" miss them. Check the photos for the slab.</div>
+      <div class="links">
+        <a class="go" href="${esc(url(typo, k))}" target="_blank" rel="noopener">PSA mistyped ↗</a>
+        <a class="go alt" href="${esc(url(noGrader, k, { graded: "graded" }))}" target="_blank" rel="noopener">Graded, no grader in title ↗</a>
+        <a class="go alt" href="${esc(url(slabWords, k, { graded: "any" }))}" target="_blank" rel="noopener">"Slab / gem mint", no grader named ↗</a>
+      </div>${qline([typo, noGrader + "   (graded only)", slabWords])}</section>`;
+  }
+  $("#out").innerHTML = html;
+}
+
+$("#player").onchange = e => { state.player = e.target.value; save(); render(); if (state.player === "__other") $("#other").focus() };
+$("#other").oninput = e => { state.other = e.target.value; save(); render(); $("#other").focus() };
+$("#cat").onchange = e => { state.cat = e.target.value; save(); render() };
+document.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { state.type = b.dataset.type; save(); render() });
+document.querySelectorAll("[data-cond]").forEach(b => b.onclick = () => { state.cond = b.dataset.cond; save(); render() });
+$("#out").addEventListener("click", e => {
+  const b = e.target.closest(".spell .chip"); if (!b) return;
+  const key = b.closest(".spell").dataset.key, v = b.dataset.v, s = new Set(off[key] || []);
+  s.has(v) ? s.delete(v) : s.add(v); off[key] = [...s]; save(); render();
+});
+$("#out").addEventListener("keydown", e => {
+  const i = e.target.closest("[data-add]"); if (!i || e.key !== "Enter") return;
+  const v = i.value.trim().toLowerCase(); if (!v) return;
+  const key = i.dataset.add; mine[key] = [v, ...(mine[key] || []).filter(x => x !== v)]; save(); render();
+});
+
+Promise.all([
+  fetch("data/index.json", { cache: "no-store" }).then(r => r.json()).catch(() => ({ players: [] })),
+  fetch("screener/data.json", { cache: "no-store" }).then(r => r.json()).catch(() => ({ players: {} })),
+]).then(([idx, scr]) => {
+  const seen = new Set(), add = (p, g) => { if (!seen.has(p.name)) { seen.add(p.name); players.push({ name: p.name, sport: p.sport, g }) } };
+  (idx.players || []).forEach(p => add(p, "Card Scout"));
+  Object.values(scr.players || {}).forEach(p => add(p, "Grade Screener"));
+  EXTRAS.forEach(p => add(p, "Added for Typo Finder"));
+  const by = {}; players.forEach(p => (by[p.g] ||= []).push(p));
+  $("#player").innerHTML = Object.entries(by).map(([g, ps]) => `<optgroup label="${esc(g)}">${ps.map(p =>
+    `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("")}</optgroup>`).join("") + `<option value="__other">Other…</option>`;
+  if (state.player !== "__other" && !players.some(p => p.name === state.player)) state.player = players[0]?.name || "__other";
+  $("#player").value = state.player; $("#other").value = state.other; $("#cat").value = state.cat;
+  render();
+});
+</script>
