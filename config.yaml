@@ -92,8 +92,6 @@ players:
 
   # Disney characters: Topps Chrome Disney sets only. "search" is what's typed into eBay
   # (after "Topps Chrome Disney"); "name" is the character as GemRate lists it.
-  - {name: Mickey Mouse, sport: disney, years: 2023-, search: "Topps Chrome Disney Mickey", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
-  - {name: Minnie Mouse, sport: disney, years: 2023-, search: "Topps Chrome Disney Minnie", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Buzz Lightyear, sport: disney, years: 2023-, search: "Topps Chrome Disney Buzz Lightyear", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Woody, sport: disney, years: 2023-, search: "Topps Chrome Disney Woody", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Elsa, sport: disney, years: 2023-, search: "Topps Chrome Disney Elsa", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
@@ -101,7 +99,6 @@ players:
   - {name: Stitch, sport: disney, years: 2023-, search: "Topps Chrome Disney Stitch", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Goofy, sport: disney, years: 2023-, search: "Topps Chrome Disney Goofy", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Pluto, sport: disney, years: 2023-, search: "Topps Chrome Disney Pluto", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
-  - {name: Cinderella, sport: disney, years: 2023-, search: "Topps Chrome Disney Cinderella", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Snow White, sport: disney, years: 2023-, search: "Topps Chrome Disney Snow White", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Moana, sport: disney, years: 2023-, search: "Topps Chrome Disney Moana", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Donald Duck, sport: disney, years: 2023-, search: "Topps Chrome Disney Donald", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
