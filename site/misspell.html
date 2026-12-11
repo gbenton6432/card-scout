@@ -202,10 +202,10 @@ function render() {
   if (!p) { $("#out").innerHTML = `<div class="note">Type a name in the box above.</div>`; return }
   const { k, main, first, words } = parts(p);
   const name = p.name, ctx = k === "disney" ? "disney " : "";
-  // Short or common last names (Judge, Curry) need the first name to keep results on the player
-  const needFirst = first && main.replace(/[^a-z]/gi, "").length < 7;
+  // Every search has both names: one misspelled, the other spelled right
+  const needFirst = !!first;
   const A = spellBox(main, name + "|main", first ? "Last name:" : "Spellings:");
-  const mainQ = vs => `${ctx}${needFirst ? first + " " : ""}(${vs.join(", ")}) ${excl(main.toLowerCase())}`;
+  const mainQ = vs => `${ctx}${needFirst ? term(first) + " " : ""}(${vs.join(", ")}) ${excl(main.toLowerCase())}`;
   const qa = groups(A.list, mainQ).map(mainQ);
   let html = `<section class="row"><div class="top"><h2>${esc(name)} misspelled</h2>
     <span class="pill">${state.type === "auction" ? "Auctions, ending soonest" : state.type === "bin" ? "Buy It Now, lowest price" : "All listings, ending soonest"}</span>
