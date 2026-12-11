@@ -194,6 +194,7 @@ dialog p { color: #e8ebf0; text-align: center; font-size: .85rem; margin: 8px 0 
       <option value="last">Last (x/x)</option>
       <option value="oneofone">1/1</option>
     </select>
+    <select id="f-par" aria-label="Parallel" title="Parallel, from the title or the seller's listing details. Remembered for each player."><option value="">All parallels</option></select>
     <div class="serial target" role="group" aria-label="Profit target">
       <label for="f-target">Target +</label><input id="f-target" type="number" inputmode="numeric" min="0" step="5" placeholder="0"><span>%</span>
     </div>
@@ -294,10 +295,10 @@ async function pushShortlist(retry = true) {
 const dismissed = new Set(store.get("cs-hide", []));
 const lastVisit = store.get("cs-lastvisit", null);
 const DEFAULTS = { player: "", year: "", set: "", type: "", sort: "center", psa: false, read: false,
-  star: false, hidden: false, min: "", max: "", num: "", den: "", serial: "", offers: false, deals: false, target: "", uptoBy: {} };
+  star: false, hidden: false, min: "", max: "", num: "", den: "", serial: "", offers: false, deals: false, target: "", uptoBy: {}, parBy: {} };
 const state = Object.assign({}, DEFAULTS, store.get("cs-filters", {}));
 state.star = false;
-state.uptoBy = Object.assign({}, state.uptoBy);  // "numbered to ≤" per player ("" = All players)  // shortlist filter is hidden for now
+state.uptoBy = Object.assign({}, state.uptoBy); state.parBy = Object.assign({}, state.parBy);  // "numbered to ≤" per player ("" = All players)  // shortlist filter is hidden for now
 const FACETS = ["player", "year", "set"];
 const PAGE_N = 40;
 let shownN = PAGE_N, INDEX = null;
@@ -382,7 +383,7 @@ function expand(r, player) {
   return {
     id: r.id, title: r.t, url: itemUrl(r.id, r.u), images: r.i ? [r.i] : [], nImg: r.n, price: r.p, bin: r.b, shipping: r.s,
     auction: !!r.a, ends: r.e, first: r.f, seller: r.sl, feedback: r.fb, player, year: r.y, set: r.st, gem: r.g,
-    card: r.k, parallel: r.pr, x: r.x ?? r.xa, approx: r.x == null && r.xa != null, mv: r.mv || null, xl: r.xl ?? null, listed: r.l || r.f, offers: !!r.o,
+    card: r.k, parallel: r.pr, parSrc: r.pd || null, x: r.x ?? r.xa, approx: r.x == null && r.xa != null, mv: r.mv || null, xl: r.xl ?? null, listed: r.l || r.f, offers: !!r.o,
     sn: r.c?.sn ? { num: r.c.sn[0], den: r.c.sn[1], conf: r.c.sn[2] } : null,
     cg: r.cg ? { rate: r.cg[0], graded: r.cg[1], psa10: r.cg[2], psa9: r.cg[3], parallel: r.cg[4] } : null,
     c: r.c ? { lr: r.c.lr, tb: r.c.tb, worst: r.c.w, confidence: r.c.cf ?? 0, quad: r.c.q, note: r.c.note } : null,
@@ -442,7 +443,7 @@ async function render(resetPaging = true) {
     (!state.psa || (readable(l) && l.c.worst <= 55.5)) &&
     (!state.read || readable(l)) &&
     (!state.star || starred.has(l.id)) &&
-    (!state.offers || l.offers) && (!state.deals || (deal(l) && deal(l)[0] <= DEAL)) && serialOk(l) &&
+    (!state.offers || l.offers) && (!state.deals || (deal(l) && deal(l)[0] <= DEAL)) && serialOk(l) && parOk(l, parWant(l)) &&
     (state.hidden || !dismissed.has(l.id)));
   const by = {
     center: (a, b) => (readable(b) - readable(a)) || ((a.c?.worst ?? 99) - (b.c?.worst ?? 99)) || a.price - b.price,
@@ -467,6 +468,21 @@ async function render(resetPaging = true) {
   more.textContent = `Show more (${(items.length - shownN).toLocaleString()} left)`;
   list.querySelectorAll(".loupes").forEach(drawLoupes);
 }
+// ── Parallels: "gold+refractor+/50" -> words ["gold","refractor"] (the /50 is the serial filter's job)
+const REFRACTOR = new Set(["refractor", "xfractor", "superfractor", "raywave", "mojo", "wave", "shimmer", "speckle", "atomic", "lava", "sparkle", "negative"]);
+const PAR_NAME = { xfractor: "X-Fractor", raywave: "RayWave", crackedice: "Cracked Ice", imagevariation: "Image Variation", sp: "SP", ssp: "SSP" };
+const parWords = l => (l.parallel || "").split("+").filter(w => w && w !== "base" && !w.startsWith("/"));
+const parKey = l => parWords(l).sort((a, b) => REFRACTOR.has(a) - REFRACTOR.has(b) || a.localeCompare(b)).join("+");
+const parLabel = k => k.split("+").map(w => PAR_NAME[w] || w[0].toUpperCase() + w.slice(1)).join(" ");
+function parOk(l, want) {
+  if (!want) return true;
+  const w = parWords(l);
+  if (want === "~base") return !w.length;
+  if (want === "~any") return w.length > 0;
+  if (want === "~refractor") return w.some(x => REFRACTOR.has(x));
+  return parKey(l) === want;
+}
+const parWant = l => state.parBy[l.player] ?? (state.player ? "" : state.parBy[""]) ?? "";
 function row(l) {
   const isNew = lastVisit && l.first > lastVisit;
   const ship = l.shipping ? `<span>+ ${money(l.shipping)} ship</span>` : (l.shipping === 0 ? `<span>Free shipping</span>` : "");
@@ -482,7 +498,7 @@ function row(l) {
     <div class="info">
       <a class="title" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>
       <div class="sub"><span class="price">${money(l.price)}</span>${ship}<span>${l.auction ? "Current bid · " + rel(l.ends) : "Buy It Now"}</span>${l.bin ? `<span>or Buy It Now ${money(l.bin)}</span>` : ""}${l.offers ? "<span>Accepts offers</span>" : ""}<span>Listed ${ago(l.listed)}</span></div>
-      <div class="pills">${isNew ? `<span class="pill new">New</span>` : ""}${dealPill(l)}${serialPill(l)}${splitPill(l)}${xPill}${flags.map(f => `<span class="pill warn">${esc(f)}</span>`).join("")}</div>
+      <div class="pills">${isNew ? `<span class="pill new">New</span>` : ""}${dealPill(l)}${serialPill(l)}${splitPill(l)}${l.parSrc ? `<span class="pill" title="The title doesn't name this parallel; it came from the seller's ${l.parSrc === "specifics" ? "item details" : "description"}">${esc(parLabel(parKey(l)))} · from listing details</span>` : ""}${xPill}${flags.map(f => `<span class="pill warn">${esc(f)}</span>`).join("")}</div>
       ${readable(l) ? splits(l) : (l.c?.note ? `<div class="sub">${esc(l.c.note)}</div>` : "")}
       ${l.c ? feedbackRow(l) : ""}
       ${valueLine(l)}${breakEven(l)}
@@ -513,6 +529,16 @@ function fillFacets(all) {
     s.innerHTML = `<option value="">${f === "year" ? "All years" : "All sets"}</option>` + vals.map(v => `<option>${esc(v)}</option>`).join("");
     s.value = state[f];
   }
+  const counts = new Map();
+  for (const l of all) { const k = parKey(l); if (k) counts.set(k, (counts.get(k) || 0) + 1) }
+  const n = f => all.filter(l => parOk(l, f)).length;
+  const want = state.parBy[state.player] ?? "";
+  const ps = $("#f-par");
+  ps.innerHTML = `<option value="">All parallels</option><option value="~base">Base only (${n("~base")})</option>` +
+    `<option value="~any">Any parallel (${n("~any")})</option><option value="~refractor">Refractor family (${n("~refractor")})</option>` +
+    [...counts].sort((a, b) => b[1] - a[1]).map(([k, c]) => `<option value="${esc(k)}">${esc(parLabel(k))} (${c})</option>`).join("") +
+    (want && !want.startsWith("~") && !counts.has(want) ? `<option value="${esc(want)}">${esc(parLabel(want))} (0)</option>` : "");
+  ps.value = want;
 }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) }
 function entry(id) {
@@ -608,12 +634,16 @@ $("#more").onclick = () => { shownN += PAGE_N; render(false) };
 for (const k of ["psa", "read", "star", "hidden", "offers", "deals"]) $("#f-" + k).onclick = () => { state[k] = !state[k]; render() };
 // Reset clears every filter; the sort and profit target % stay as they are
 $("#f-reset").onclick = () => {
-  Object.assign(state, DEFAULTS, { sort: state.sort, target: state.target, uptoBy: {} }); render();
+  Object.assign(state, DEFAULTS, { sort: state.sort, target: state.target, uptoBy: {}, parBy: {} }); render();
 };
 $("#f-upto").oninput = e => {
   const v = e.target.value.trim();
   if (v) state.uptoBy[state.player] = v; else delete state.uptoBy[state.player];
   clearTimeout(priceTimer); priceTimer = setTimeout(render, 350);
+};
+$("#f-par").onchange = e => {
+  if (e.target.value) state.parBy[state.player] = e.target.value; else delete state.parBy[state.player];
+  render();
 };
 for (const k of [...FACETS, "type", "sort", "serial"]) $("#f-" + k).onchange = e => { state[k] = e.target.value; render() };
 let priceTimer;

@@ -24,7 +24,7 @@ import requests
 import yaml
 
 import alerts
-from cards import card_key
+from cards import card_key, parallel_from_item, merge_parallel
 from centering import measure
 from ebay import Ebay, OutOfBudget, PAGE, MAX_RESULTS, big_image
 import values
@@ -618,12 +618,12 @@ def refresh_listings(store, ebay, cfg, calls, skip=frozenset()):
     days = float(cfg.get("consigners", {}).get("recheck_max_age_days", 7))
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     rows = store.db.execute(
-        "SELECT id, auction FROM listings WHERE active=1 AND COALESCE(listed, first_seen) >= ? ORDER BY "
+        "SELECT id, auction, parallel, set_name, player FROM listings WHERE active=1 AND COALESCE(listed, first_seen) >= ? ORDER BY "
         "CASE WHEN multi IS NULL AND auction=0 THEN 0 "
         "WHEN json_extract(c,'$.confidence') >= 0.35 AND json_extract(c,'$.worst') <= ? THEN 1 ELSE 2 END, "
         "COALESCE(checked_at, '') LIMIT ?", (since, bar, max(0, calls) + len(skip))).fetchall()
     rows = [r for r in rows if r["id"] not in skip][:max(0, calls)]  # dismissed cards aren't re-checked
-    now, gone, several, done = now_iso(), 0, 0, 0
+    now, gone, several, done, found_par = now_iso(), 0, 0, 0, 0
     for r in rows:
         try:
             it = ebay.item(r["id"])
@@ -642,16 +642,28 @@ def refresh_listings(store, ebay, cfg, calls, skip=frozenset()):
             continue
         m = None if r["auction"] else int(multi_copies(it))
         several += m or 0
-        store.db.execute("UPDATE listings SET checked_at=?, last_seen=?, multi=COALESCE(?, multi) WHERE id=?",
-                         (now, now, m, r["id"]))
+        # Parallel the title doesn't say, from the seller's item details or description (same call)
+        words, src = parallel_from_item(it, r["set_name"] or "", r["player"] or "")
+        pd = f"{'+'.join(words)}|{src}" if words else None
+        found_par += 1 if pd and merge_parallel(r["parallel"], words) else 0
+        store.db.execute("UPDATE listings SET checked_at=?, last_seen=?, multi=COALESCE(?, multi), "
+                         "par_detail=COALESCE(?, par_detail) WHERE id=?", (now, now, m, pd, r["id"]))
         done += 1
     store.commit()
-    print(f"Re-checked {done + gone} listings: {gone} sold or ended, {several} with several copies")
+    print(f"Re-checked {done + gone} listings: {gone} sold or ended, {several} with several copies, "
+          f"{found_par} parallels found in the listing details")
 
 
 def publish(store, cfg, scanner, run_stats, removed=frozenset()):
     photos, cons = cfg.get("photos", {}), cfg.get("consigners", {})
     rows = [dict(r) for r in store.db.execute("SELECT * FROM listings WHERE active=1")]
+    for r in rows:  # parallel from the item details when the title didn't name one
+        r["pd"] = None
+        if r.get("par_detail"):
+            words, src = r["par_detail"].split("|")
+            merged = merge_parallel(r["parallel"], words.split("+"))
+            if merged:
+                r["parallel"], r["pd"] = merged, src
     valuer = values.Valuer(store)
     for r in rows:
         r["c"] = json.loads(r["c"]) if r["c"] else None
@@ -715,7 +727,7 @@ def publish(store, cfg, scanner, run_stats, removed=frozenset()):
             "id": r["id"], "t": r["title"], "u": r["url"], "i": r["img"], "n": r["n_img"],
             "p": r["price"], "b": r.get("bin"), "s": r["ship"], "a": r["auction"], "e": r["ends"], "l": r["listed"], "o": r["offers"],
             "f": r["first_seen"], "sl": r["seller"], "fb": r["feedback"], "y": r["year"],
-            "st": r["set_name"], "g": r["gem"], "k": r["card"], "pr": r["parallel"],
+            "st": r["set_name"], "g": r["gem"], "k": r["card"], "pr": r["parallel"], "pd": r.get("pd"),
             # x = vs the same card (alerts use it); xa = approximate, for titles without a card number
             "x": ratio if r["card"] else None, "xa": None if r["card"] else ratio,
             # mv = market value from recorded sales: [value, sales behind it, level A/B/C, label]
