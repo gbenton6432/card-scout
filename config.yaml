@@ -35,16 +35,13 @@ players:
                  {years: 2003-2009, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]},
                  {years: 2024-, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]}]}
   # NBA cards only: college / international / draft-pick cards are skipped (not_words)
-  - {name: Luka Doncic,     sport: basketball, years: 2018-, jersey: [77],
-     not_words: [real madrid, euroleague, slovenia, fiba, overtime, draft picks],
-     no_cutoff: [{years: 2018, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}   # rookie year: no gem-rate cutoff
   - {name: Shai Gilgeous-Alexander, sport: basketball, years: 2018-, jersey: [2],
      search: "Shai Gilgeous Alexander",
      not_words: [kentucky, wildcats, college, university, ncaa, bowman u, draft picks, canada, fiba],
      no_cutoff: [{years: 2018, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}   # rookie year: no gem-rate cutoff
-  - {name: Cade Cunningham, sport: basketball, years: 2021-, jersey: [2],
-     not_words: [oklahoma state, cowboys, college, university, ncaa, bowman u, draft picks, fiba],
-     no_cutoff: [{years: 2021, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}   # rookie year: no gem-rate cutoff
+  # Cooper Flagg: 2 = Duke (college cards), 32 = Mavericks. Every card, no gem-rate cutoff.
+  - {name: Cooper Flagg,    sport: basketball, years: 2024-, jersey: [2, 32], gem_rate_min: 0,
+     no_cutoff: [{years: 2024-, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}
   - {name: Stephen Curry,   sport: basketball, years: 2009-, jersey: [30],
      # every Chrome / Chrome Black / Cosmic set (Topps had no NBA cards 2010-2023)
      no_cutoff: [{years: 2009, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]},
@@ -80,7 +77,6 @@ players:
   - {name: Aitana Bonmati,  sport: soccer,     years: 2021-, jersey: [14],
      title_rule: {brands: [topps], also: [chrome, sapphire]}}
   # gem_rate_min on a player replaces the 50% cutoff for that player (0 = every Topps/Panini set)
-  - {name: Cavan Sullivan,  sport: soccer,     years: 2024-, jersey: [6, 7], gem_rate_min: 0}
   - {name: Tom Brady,       sport: football,   years: 2024-, jersey: [12], gem_rate_min: 0,   # every Topps/Panini set from 2024 on
      not_words: [topps now],                                                     # except Topps Now
      no_cutoff: [{years: 2024-, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic]}]}
@@ -99,7 +95,6 @@ players:
   - {name: Stitch, sport: disney, years: 2023-, search: "Topps Chrome Disney Stitch", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Goofy, sport: disney, years: 2023-, search: "Topps Chrome Disney Goofy", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Pluto, sport: disney, years: 2023-, search: "Topps Chrome Disney Pluto", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
-  - {name: Snow White, sport: disney, years: 2023-, search: "Topps Chrome Disney Snow White", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Moana, sport: disney, years: 2023-, search: "Topps Chrome Disney Moana", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Donald Duck, sport: disney, years: 2023-, search: "Topps Chrome Disney Donald", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
   - {name: Winnie the Pooh, sport: disney, years: 2023-, search: "Topps Chrome Disney Pooh", sets_only: [Topps Chrome Disney, Topps Chrome DISNEY100]}
