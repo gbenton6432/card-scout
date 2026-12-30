@@ -39,9 +39,10 @@ players:
      search: "Shai Gilgeous Alexander",
      not_words: [kentucky, wildcats, college, university, ncaa, bowman u, draft picks, canada, fiba],
      no_cutoff: [{years: 2018, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}   # rookie year: no gem-rate cutoff
-  # Cooper Flagg: 2 = Duke (college cards), 32 = Mavericks. Every card, no gem-rate cutoff.
-  - {name: Cooper Flagg,    sport: basketball, years: 2024-, jersey: [2, 32], gem_rate_min: 0,
-     no_cutoff: [{years: 2024-, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}
+  # Cooper Flagg: NBA cards only (Mavericks, 32), every set, no gem-rate cutoff
+  - {name: Cooper Flagg,    sport: basketball, years: 2025-, jersey: [32], gem_rate_min: 0,
+     not_words: [duke, blue devils, college, university, ncaa, bowman u, draft picks, mcdonald s, montverde, usa basketball, fiba],
+     no_cutoff: [{years: 2025-, brands: [Topps, Bowman, Finest, Panini, Prizm, Donruss, Optic, Select, Mosaic, Hoops, Contenders, National Treasures, Flawless, Immaculate, Chronicles, Court Kings, Certified, Obsidian, Spectra]}]}
   - {name: Stephen Curry,   sport: basketball, years: 2009-, jersey: [30],
      # every Chrome / Chrome Black / Cosmic set (Topps had no NBA cards 2010-2023)
      no_cutoff: [{years: 2009, brands: [Topps Chrome, Topps Cosmic Chrome, Topps Chrome Cosmic]},

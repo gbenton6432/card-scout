@@ -749,7 +749,7 @@ def publish(store, cfg, scanner, run_stats, removed=frozenset()):
     # calls left for re-searching after the hourly new-listing checks, re-checks and sale lookups
     every = int(cfg.get("defaults", {}).get("disney_new_listings_every_hours", 3) or 1)
     n_new = sum(1 if p["sport"] != "disney" else 1 / every for p in scanner.players)
-    daily_sweep = max(1, budget_for_day(cfg) - 24 * (n_new + recheck_calls(cfg) + sale_calls(cfg)))
+    daily_sweep = max(1, budget_for_day(cfg) - RUNS_PER_DAY * (n_new + recheck_calls(cfg) + sale_calls(cfg)))
     index = {
         "updated": now_iso(), "players": players, "min_photos": photos.get("min_photos", 2),
         "demo": bool(getattr(scanner.ebay, "is_demo", False)),
@@ -776,23 +776,35 @@ def budget_for_day(cfg):
     return int(cfg.get("defaults", {}).get("daily_call_limit", 5000)) - 200  # headroom for reminders/manual runs
 
 
+RUN_EVERY_MINUTES = 50  # each scan starts the next one when it finishes (about every 50 minutes)
+RUNS_PER_DAY = 24 * 60 // RUN_EVERY_MINUTES
+
+
 def budget_for_run(cfg, store):
-    """Spread what's left of today's calls evenly over the hours left in eBay's day (it resets at
+    """Spread what's left of today's calls evenly over the scans left in eBay's day (it resets at
     midnight Pacific)."""
     left = budget_for_day(cfg) - store.calls_today()
-    hours_left = 24 - datetime.now(ZoneInfo("America/Los_Angeles")).hour
-    return max(0, left // max(1, hours_left))
+    t = datetime.now(ZoneInfo("America/Los_Angeles"))
+    runs_left = (24 * 60 - (t.hour * 60 + t.minute)) / RUN_EVERY_MINUTES
+    return max(0, int(left // max(1, runs_left)))
+
+
+def chain_next(cfg, store):
+    """Start the next scan when this one ends, while today's eBay calls last (the hourly
+    schedule stays as a backup: GitHub skips many scheduled runs)."""
+    return budget_for_day(cfg) - store.calls_today() > 100
 
 
 def recheck_calls(cfg):
-    """eBay calls per run for re-checking listings (20 listings per call)."""
-    return int(cfg.get("consigners", {}).get("recheck_calls_per_run",
-                                              cfg.get("consigners", {}).get("copy_checks_per_run", 80)))
+    """eBay calls per run for re-checking listings (config is per hour; scans run more often)."""
+    per_hour = int(cfg.get("consigners", {}).get("recheck_calls_per_run",
+                                                  cfg.get("consigners", {}).get("copy_checks_per_run", 80)))
+    return per_hour * RUN_EVERY_MINUTES // 60
 
 
 def sale_calls(cfg):
-    """eBay calls per run for looking up whether finished listings sold."""
-    return int(cfg.get("consigners", {}).get("sale_checks_per_run", 70))
+    """eBay calls per run for looking up whether finished listings sold (config is per hour)."""
+    return int(cfg.get("consigners", {}).get("sale_checks_per_run", 70)) * RUN_EVERY_MINUTES // 60
 
 
 def set_output(**kv):
@@ -860,7 +872,7 @@ def main():
                      and os.environ.get("SCHEDULE", "").startswith("47 ") and bool(recent))
     if reminder_only:
         print("Reminder check only; the full scan runs at the top of the hour.")
-        set_output(ran="false")
+        set_output(ran="false", chain=str(chain_next(cfg, store)).lower())
         return
 
     if demo and reminder_only:
@@ -916,7 +928,7 @@ def main():
     store.commit()
     alerts.run(store, [l for l in shown if l.get("id") not in dismissed], a, demo=demo)  # no alerts for dismissed cards
     store.commit()
-    set_output(ran="true")
+    set_output(ran="true", chain=str(not demo and chain_next(cfg, store)).lower())
 
 
 if __name__ == "__main__":

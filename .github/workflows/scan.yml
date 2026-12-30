@@ -13,6 +13,7 @@ permissions:
   pages: write
   id-token: write
   issues: write               # alerts are posted as issues
+  actions: write              # to start the next scan
 
 concurrency:
   group: pages
@@ -79,3 +80,10 @@ jobs:
         run: sleep 90
       - if: steps.scan.outputs.ran == 'true' && steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+      # GitHub skips many scheduled runs: start the next scan now, while today's eBay calls last.
+      # It waits for this run's deploy (same concurrency group) and then starts.
+      - if: always() && steps.scan.outputs.chain == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run scan.yml --repo "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
