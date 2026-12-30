@@ -2,7 +2,7 @@ name: Grade Screener
 
 on:
   schedule:
-    - cron: "41 9 * * *"      # daily, a few players each run (oldest first)
+    - cron: "41 9 1 * *"      # monthly, on the 1st (3:41am Central): every player
   workflow_dispatch:
     inputs:
       players: {description: 'optional: players to refresh now, separated by ";"', default: ""}

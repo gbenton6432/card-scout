@@ -773,7 +773,10 @@ def publish(store, cfg, scanner, run_stats, removed=frozenset()):
 # ── Budget ──────────────────────────────────────────────────────────────
 
 def budget_for_day(cfg):
-    return int(cfg.get("defaults", {}).get("daily_call_limit", 5000)) - 200  # headroom for reminders/manual runs
+    n = int(cfg.get("defaults", {}).get("daily_call_limit", 5000)) - 200  # headroom for reminders/manual runs
+    if datetime.now(ZoneInfo("America/Los_Angeles")).day == 1:  # the Grade Screener's monthly run
+        n -= int(cfg.get("screener", {}).get("calls_per_run", 900))
+    return n
 
 
 RUN_EVERY_MINUTES = 50  # each scan starts the next one when it finishes (about every 50 minutes)
